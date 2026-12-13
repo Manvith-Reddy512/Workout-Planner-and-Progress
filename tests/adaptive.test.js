@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {adaptivePlan,recovery,weeklyVolume,records} from '../src/adaptive.js';
+const p={style:'Home',focus:'Full body',goal:'General fitness',minutes:25,level:'Beginner'};
+const session={end:new Date().toISOString(),exercises:[{name:'Squat',muscles:['Quads','Glutes'],logs:[{done:true,reps:10,weight:5,effort:'Hard'},{done:false,reps:12,weight:5}]}]};
+test('recent completed load affects recovery and lowers planned volume',()=>{assert.ok(recovery([session]).Quads>0);assert.equal(adaptivePlan(p,0,1,[session]).find(e=>e.name==='Squat').sets,1);assert.equal(recovery([{...session,end:'2020-01-01'}]).Quads,0)});
+test('soreness excludes all affected movements',()=>{assert.ok(adaptivePlan(p,0,1,[],{sore:['Quads']}).every(e=>!e.muscles.includes('Quads')))});
+test('low energy and session feedback reduce next session load',()=>{assert.ok(adaptivePlan(p,0,2,[],{energy:'Low'}).every(e=>e.sets===1));assert.ok(adaptivePlan(p,0,2,[{...session,feedback:'Too hard'}]).every(e=>e.sets===1))});
+test('volume counts completed primary and supporting sets',()=>{const v=weeklyVolume([session]);assert.equal(v.Quads.primary,1);assert.equal(v.Glutes.support,1);assert.equal(v.Glutes.primary,0)});
+test('records retain best at each resistance',()=>{const best=records([session,{...session,exercises:[{...session.exercises[0],logs:[{done:true,reps:12,weight:5}]}]}]);assert.equal(best.length,1);assert.equal(best[0].reps,12)});

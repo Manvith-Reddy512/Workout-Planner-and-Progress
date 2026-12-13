@@ -1,0 +1,7 @@
+const keys=['form-settings','form-history','guided-active','guided-trash','muscle-xp'];
+let dbPromise;
+function db(){return dbPromise ||= new Promise((resolve,reject)=>{const r=indexedDB.open('form-backups',1);r.onupgradeneeded=()=>r.result.createObjectStore('snapshots',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+export function capture(storage=localStorage){return Object.fromEntries(keys.map(k=>[k,storage.getItem(k)]))}
+export async function autoBackup(){const database=await db();const snapshot={id:Date.now(),data:capture()};await new Promise((resolve,reject)=>{const tx=database.transaction('snapshots','readwrite');const store=tx.objectStore('snapshots');store.put(snapshot);const request=store.getAllKeys();request.onsuccess=()=>request.result.slice(0,-20).forEach(k=>store.delete(k));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});return snapshot.id}
+export async function snapshots(){const database=await db();return new Promise((resolve,reject)=>{const r=database.transaction('snapshots').objectStore('snapshots').getAll();r.onsuccess=()=>resolve(r.result.reverse());r.onerror=()=>reject(r.error)})}
+export async function restoreSnapshot(snapshot){await autoBackup();for(const k of keys){if(snapshot.data[k]===null)localStorage.removeItem(k);else if(typeof snapshot.data[k]==='string'){JSON.parse(snapshot.data[k]);localStorage.setItem(k,snapshot.data[k])}}}

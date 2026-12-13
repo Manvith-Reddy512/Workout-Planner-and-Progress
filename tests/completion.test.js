@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {parseWeights,nextTarget,activityStats} from '../src/completion.js';import {setupSteps} from '../src/quality.js';import {library} from '../src/training.js';import {available} from '../src/journey.js';
+test('setup covers every exercise with specific positioning',()=>{for(const name of Object.keys(library))assert.ok(setupSteps[name]?.length>35,name)});
+test('weights normalize and reject invalid input',()=>{assert.deepEqual(parseWeights('5, 2, 5, 7.5'),[2,5,7.5]);assert.throws(()=>parseWeights('bad'));assert.throws(()=>parseWeights('-1'))});
+test('bars and anchor requirements differ',()=>{assert.equal(available('Inverted row',{equipment:['Pull-up bar']}),false);assert.equal(available('Inverted row',{equipment:['Low rowing bar']}),true);assert.equal(available('Band row',{equipment:['Bands'],equipmentDetails:{anchor:false}}),false)});
+test('next session targets react to completed effort',()=>{const e={name:'Squat',sets:2,logs:[{done:true,reps:10,weight:5,effort:'Easy'}]};assert.equal(nextTarget(e,{}).reps,11);e.logs[0].effort='Hard';assert.equal(nextTarget(e,{}).reps,10)});
+test('activity dashboard restricts counts to current week',()=>{const stats=activityStats([{type:'Walking',minutes:20,end:'2026-12-14T12:00:00'},{type:'Mobility',minutes:10,end:'2026-12-15T12:00:00'},{type:'Cardio',minutes:30,end:'2020-01-01'}],new Date('2026-12-16T12:00:00'));assert.equal(stats.minutes,30);assert.equal(stats.days,2);assert.equal(stats.byType.Cardio,0)});

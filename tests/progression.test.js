@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {routine,prescription,prefill,trainingDays,programWeek,milestone} from '../src/coach.js';
+const p={style:'Home',focus:'Full body',goal:'General fitness',minutes:25,days:['Mon','Wed','Fri'],level:'Beginner'};
+test('short routines cover push, legs, back and core across week',()=>{const names=[0,1,2].flatMap(d=>routine(p,d).map(e=>e.name));for(const name of ['Squat','Incline push-up','Prone W raise','Glute bridge','Dead bug','Calf raise'])assert.ok(names.includes(name),name)});
+test('four week block introduces targets then reduces volume',()=>{assert.equal(programWeek('2026-01-01','2026-01-16'),3);assert.ok(prescription('Squat',p,3).target>prescription('Squat',p,1).target);assert.equal(prescription('Squat',p,4).sets,1)});
+test('prefill retains performance but never completed flags',()=>{const e=prescription('Squat',p);const logs=prefill(e,[{exercises:[{name:'Squat',logs:[{done:true,reps:10,weight:12}]}]}]);assert.equal(logs[0].reps,10);assert.equal(logs[0].weight,12);assert.equal(logs[0].done,false)});
+test('replacement prescription switches seconds and reps cleanly',()=>{assert.equal(prescription('Plank',p).timed,true);assert.equal(prescription('Bird dog',p).timed,false);assert.match(prescription('Bird dog',p).reps,/reps/)});
+test('weekly counts deduplicate meaningful planned days',()=>{const make=(done,end)=>({end,exercises:[{logs:Array.from({length:5},(_,i)=>({done:i<done,reps:8}))}]});assert.equal(trainingDays([make(4,'2026-12-14T12:00:00'),make(5,'2026-12-14T13:00:00'),make(1,'2026-12-16T12:00:00')],new Date('2026-12-14'),['Mon','Wed']),1)});
+test('milestones compare equal resistance only',()=>{const e={name:'Squat',logs:[{done:true,reps:12,weight:10}]};assert.match(milestone(e,[{exercises:[{...e,logs:[{done:true,reps:8,weight:10},{done:true,reps:20,weight:0}]}]}]),/8 → 12/)});
