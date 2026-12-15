@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validDateKey} from '../src/schedule.js';import {validateSnapshot,applySnapshot} from '../src/backup.js';
+const snapshot={data:{'form-settings':JSON.stringify({days:['Mon'],style:'Home'}),'form-history':'[]','muscle-xp':'{}','guided-active':null,'guided-trash':null}};
+test('impossible calendar dates rejected',()=>{assert.equal(validDateKey('2026-02-30'),false);assert.equal(validDateKey('2028-02-29'),true)});
+test('snapshot validates every JSON field before replacing data',()=>{assert.ok(validateSnapshot(snapshot));assert.throws(()=>validateSnapshot({data:{...snapshot.data,'guided-trash':'broken json'}}))});
+test('snapshot rollback preserves prior state on storage failure',()=>{const data=new Map([['form-settings','{"old":true}']]);let fail=true;const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>{if(k==='form-history'&&fail){fail=false;throw Error('quota')}data.set(k,v)},removeItem:k=>data.delete(k)};assert.throws(()=>applySnapshot(snapshot,storage));assert.equal(data.get('form-settings'),'{"old":true}')});

@@ -1,0 +1,2 @@
+export function restState(deadline,now=Date.now()){if(!Number.isFinite(deadline)||deadline<=0)return {label:'No rest timer running',remaining:0,expired:false};const remaining=Math.max(0,Math.ceil((deadline-now)/1000));return {label:remaining?'Rest '+remaining+'s':'Rest complete — ready when you are.',remaining,expired:remaining===0}}
+export async function requestScreenAwake(){if(!navigator.wakeLock)throw Error('Screen wake lock is unavailable. Keep the app visible for timely alerts.');return navigator.wakeLock.request('screen')}

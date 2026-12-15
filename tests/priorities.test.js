@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {profileError} from '../src/validation.js';import {routineSession} from '../src/custom.js';
+const p={days:['Mon'],style:'Home',equipmentDetails:{weights:[2,5],bands:'Light',anchor:false}};
+test('malformed nested equipment cannot pass restoration',()=>{assert.equal(profileError(p),null);for(const weights of ['5',{},[null],[-1],['5']])assert.ok(profileError({...p,equipmentDetails:{...p.equipmentDetails,weights}}))});
+test('profile validation rejects routines activities and dates',()=>{assert.ok(profileError({...p,customRoutines:[{name:'x',exercises:[]}]}));assert.ok(profileError({...p,activityHistory:[{type:'Walking',minutes:15,day:'Mon',end:'not-a-date'}]}));assert.ok(profileError({...p,reminderTime:'25:90'}))});
+test('custom timed exercise and notes survive session conversion',()=>{const e=routineSession({name:'Custom',exercises:[{name:'Wall sit personal',sets:2,target:30,weight:0,rest:60,timed:true,notes:'Comfortable depth'}]})[0];assert.equal(e.timed,true);assert.equal(e.reps,'30 seconds');assert.equal(e.notes,'Comfortable depth')});

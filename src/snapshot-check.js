@@ -1,0 +1,19 @@
+import {autoBackup,snapshots,capture,validateSnapshot,applySnapshot} from './backup.js';
+const prefix='form-snapshot-check:';
+const storage={getItem:k=>localStorage.getItem(prefix+k),setItem:(k,v)=>localStorage.setItem(prefix+k,v),removeItem:k=>localStorage.removeItem(prefix+k)};
+const keys=['form-settings','form-history','guided-active','guided-trash','muscle-xp'];
+const results=document.querySelector('#results');
+function report(name,ok,error=''){const li=document.createElement('li');li.className=ok?'pass':'fail';li.textContent=(ok?'PASS — ':'FAIL — ')+name+(error?' · '+error:'');results.append(li)}
+async function check(name,fn){try{await fn();report(name,true)}catch(e){report(name,false,e.message)}}
+function assert(ok,text){if(!ok)throw Error(text)}
+if(localStorage.getItem(prefix+'reload')){const snapshot=JSON.parse(localStorage.getItem(prefix+'reload'));report('Successful snapshot restore survives browser reload',JSON.stringify(capture(storage))===JSON.stringify(snapshot.data));localStorage.removeItem(prefix+'reload')}
+document.querySelector('#run').onclick=async()=>{document.querySelector('#run').disabled=true;const actual=capture();await check('Current app snapshot saved and read back from real IndexedDB',async()=>{const id=await autoBackup();const list=await snapshots();const s=list.find(x=>x.id===id);assert(s,'Saved snapshot missing');assert(JSON.stringify(s.data)===JSON.stringify(actual),'Stored snapshot differs');validateSnapshot(s)});
+const target={data:{'form-settings':JSON.stringify({days:['Mon'],style:'Home',name:'Snapshot check'}),'form-history':'[]','guided-active':null,'guided-trash':null,'muscle-xp':'{"Chest":20}'}};
+const initial={data:{...target.data,'form-settings':JSON.stringify({days:['Wed'],style:'Home',name:'Before restore'}),'muscle-xp':'{"Chest":60}'}};
+applySnapshot(initial,storage);
+await check('Malformed JSON is rejected before changing any browser storage',()=>{const before=capture(storage);let rejected=false;try{applySnapshot({data:{...target.data,'guided-trash':'{invalid'}},storage)}catch{rejected=true}assert(rejected,'Malformed snapshot accepted');assert(JSON.stringify(before)===JSON.stringify(capture(storage)),'Current data changed')});
+await check('Invalid equipment settings are rejected without data loss',()=>{const before=capture(storage);let rejected=false;try{applySnapshot({data:{...target.data,'form-settings':JSON.stringify({days:['Mon'],equipmentDetails:{weights:'invalid',bands:'Light',anchor:false}})}},storage)}catch{rejected=true}assert(rejected,'Malformed settings accepted');assert(JSON.stringify(before)===JSON.stringify(capture(storage)),'Current data changed')});
+await check('Mid-restore browser storage failure rolls back every changed key',()=>{const before=capture(storage);let failed=false;const fault={...storage,setItem:(k,v)=>{if(k==='form-history'&&!failed){failed=true;throw new DOMException('Simulated browser storage quota failure','QuotaExceededError')}storage.setItem(k,v)}};let rejected=false;try{applySnapshot(target,fault)}catch{rejected=true}assert(rejected&&failed,'Fault not exercised');assert(JSON.stringify(before)===JSON.stringify(capture(storage)),'Rollback incomplete')});
+await check('Valid snapshot replaces isolated browser state successfully',()=>{applySnapshot(target,storage);assert(JSON.stringify(target.data)===JSON.stringify(capture(storage)),'Restored data mismatch')});
+await check('User workout data remains unchanged by isolated failure tests',()=>assert(JSON.stringify(actual)===JSON.stringify(capture()),'User state changed'));
+localStorage.setItem(prefix+'reload',JSON.stringify(target));const button=document.createElement('button');button.textContent='Reload to verify persistence';button.onclick=()=>location.reload();results.after(button);document.querySelector('#run').disabled=false};

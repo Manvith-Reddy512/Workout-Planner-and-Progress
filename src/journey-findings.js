@@ -1,0 +1,4 @@
+import {meaningful} from './coach.js';
+export function primaryAction(session,index){if(session.paused)return 'Resume workout';return session.exercises[index].logs.every(l=>l.done)?index===session.exercises.length-1?'Review workout':'Next exercise':'Complete next set'}
+export function weeklyTraining(history,now=new Date()){const start=new Date(now);start.setHours(0,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7);return new Set(history.filter(s=>new Date(s.end)>=start&&new Date(s.end)<=now&&meaningful(s)).map(s=>new Date(s.end).toDateString())).size}
+export function unclassifiedWork(history,now=new Date()){const start=new Date(now.getTime()-7*86400000);return history.filter(s=>new Date(s.end)>=start).flatMap(s=>s.exercises||[]).filter(e=>!e.muscles?.length).reduce((n,e)=>n+(e.logs||[]).filter(l=>l.done).length,0)}

@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {patternCoverage} from '../src/programming.js';
+import {comparableSeries} from '../src/experience.js';
+import {records} from '../src/adaptive.js';
+import {routineSession,validateRoutine} from '../src/custom.js';
+import {templateDefaults} from '../src/grouped-workout.js';
+const now=Date.parse('2026-12-14T06:00:00Z');
+const log=(reps,kind='working')=>({done:true,reps,weight:20,kind});
+test('pattern coverage excludes warmups future and old sessions',()=>{const counts=patternCoverage([{end:new Date(now).toISOString(),exercises:[{name:'Squat',logs:[log(8),log(5,'warmup')]},{name:'Reverse lunge',logs:[log(8)]},{name:'Own move',logs:[log(8)]},{name:'Custom pull-up',custom:true,logs:[log(8)]}]},{end:new Date(now+1000).toISOString(),exercises:[{name:'Squat',logs:[log(8)]}]},{end:new Date(now-8*86400000).toISOString(),exercises:[{name:'Squat',logs:[log(8)]}]}],now);assert.equal(counts.Squat,1);assert.equal(counts.Unilateral,1);assert.equal(counts.Unclassified,2)});
+test('trend comparisons keep machine contexts separate and exclude warmups',()=>{const history=[{end:new Date(now).toISOString(),exercises:[{name:'Leg press',equipment:'Gym',machineId:'A',logs:[log(8),log(30,'warmup')]},{name:'Leg press',equipment:'Gym',machineId:'B',logs:[log(15)]}]}];const record=records(history).find(r=>r.machineId==='A');assert.equal(comparableSeries(history,record.name,record.weight,false,record.context)[0].best,8)});
+test('setup notes survive session and template updates with validation',()=>{const e={name:'Squat',sets:2,target:8,weight:20,rest:60,tempo:'3 sec down',rangeNotes:'Comfortable depth',perSide:'Both sides',machineSetup:'Rack 3'};const routine={name:'Setup test',exercises:[e]};assert.equal(validateRoutine(routine),null);const session={exercises:routineSession(routine)};assert.equal(templateDefaults(session)[0].tempo,'3 sec down');assert.equal(templateDefaults(session)[0].machineSetup,'Rack 3');assert.match(validateRoutine({name:'Invalid',exercises:[{...e,tempo:4}]}),/Setup instructions/)});
